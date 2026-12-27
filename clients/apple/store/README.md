@@ -38,7 +38,7 @@ JSON은 개발자가 데이터를 적을 때 쓰는 형식입니다. "weekday": 
 Apple Watch 앱
 • 화면 전체가 고양이와 JSON입니다.
 • 디지털 크라운을 돌리면 모드가 바뀝니다. JSON, 타이머, 숫자 세기, 사진 보기가 있습니다.
-• 타이머: 숫자를 터치하면 시작하고, 끝나면 진동으로 알려 줍니다. 손목을 세게 흔들면 꺼집니다. 자주 쓰는 시간 네 개는 1분부터 60분까지 바꿀 수 있습니다.
+• 타이머: 숫자를 터치하면 시작하고, 끝나면 진동으로 알려 줍니다. 손목을 세게 흔들면 진동이 멈춥니다. 자주 쓰는 시간 네 개는 1분부터 60분까지 바꿀 수 있습니다.
 • 숫자 세기: 한 번 터치하면 +1, 두 번 터치하면 −1, 세 번 터치하면 0이 됩니다.
 • 컴플리케이션에서 날씨와 명언을 볼 수 있습니다.
 
@@ -60,7 +60,7 @@ iPhone 위젯
 
 • 오늘의 고양이와 명언에 좋아요와 별로예요를 누를 수 있습니다. 모인 평가는 다음 고양이와 명언을 고르는 데 쓰입니다.
 • 사진 작가와 명언의 출처를 볼 수 있습니다.
-• Apple Watch에서 타이머가 울릴 때 손목을 세게 흔들면 꺼집니다.
+• Apple Watch에서 타이머가 울릴 때 손목을 세게 흔들면 진동이 멈춥니다.
 
 ## 키워드
 
@@ -89,7 +89,7 @@ kittyson has no account, no sign-in, no user-generated content and no paid conte
 1. New in 1.1
 - Thumbs up or down for the cat and the quote of the day. A rating is anonymous: it is sent with a random id that is new for each day's cat and quote. Ratings are not shown to anyone; the server uses the totals when it picks later photos and quotes.
 - The author, source and license of the photo and the quote are shown.
-- On Apple Watch, shaking the wrist stops the ringing timer. The motion sensor is on only while the timer rings, and its data stays on the watch.
+- On Apple Watch, shaking the wrist stops the timer's vibration (if the system's alarm alert is showing, it is closed with its Stop button). The motion sensor is on only while the timer rings, and its data stays on the watch.
 
 2. Purpose and audience
 kittyson is a small clock app for people who like cats, and for developers who enjoy seeing their day written as JSON. Over a cat photo that changes once a day it shows the time, date, weekday, the weather in Seoul and a quote of the day, as JSON text. It gives a watch screen and a Home Screen widget that are readable at a glance and pleasant to look at. On Apple Watch it also has a timer and a tap counter.
@@ -100,7 +100,7 @@ No setup, login or sample files are needed. The app only needs an internet conne
 - iPhone widget: touch and hold the Home Screen > Edit > Add Widget > kittyson.
 - Apple Watch app: open kittyson on the watch. Turn the Digital Crown to switch between four modes: JSON, timer, counter, photo.
 - Rating on the watch: touch and hold the screen in the JSON or photo mode.
-- Timer: tap one of the four lengths to start it. Double-tap to cancel. When it ends the watch taps the wrist; one tap, or shaking the wrist hard two or three times, puts it away. Touch and hold a length to change it with the Digital Crown (1 to 60 minutes).
+- Timer: tap one of the four lengths to start it. Double-tap to cancel. When it ends the watch taps the wrist; one tap, or shaking the wrist hard two or three times, stops it. Touch and hold a length to change it with the Digital Crown (1 to 60 minutes).
 - Counter: one tap adds 1, a double tap takes 1 off, a triple tap resets to 0.
 - Watch complications: touch and hold the watch face > Edit > Complications > kittyson (weather and quote).
 
