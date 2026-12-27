@@ -15,6 +15,7 @@ struct Theme: Codable, Equatable {
 struct Snapshot {
     var fields = ["time", "date", "weekday", "weather", "quote", "by"].map { Field(key: $0, value: "\"…\"") }
     var theme = Theme()
+    var rated: [Kind: Subject] = [:]   // what is on the screen and can be rated
     var photo: UIImage?   // the picture itself: its file keeps one name, so only a new image redraws
 
     /// The lines to draw: the server's, with today's date from this device, the count when
@@ -61,7 +62,13 @@ enum Server {
         if let data = try? Data(contentsOf: file("today.json")) {
             let fields = parse(data)
             if !fields.isEmpty { snapshot.fields = fields }
-            if let cat = cat(data) { snapshot.theme = cat.theme }
+            let today = today(data)
+            if let cat = today?.cat {
+                snapshot.theme = cat.theme
+                // While the new photo has not arrived the old one is on the screen: not the one to rate.
+                if cat.day == Store.defaults.string(forKey: "catDay") { snapshot.rated[.cat] = Subject(day: cat.day, credit: cat.credit) }
+            }
+            snapshot.rated[.quote] = today?.quote
         }
         snapshot.photo = UIImage(contentsOfFile: file("cat.jpg").path)
         return snapshot
@@ -83,7 +90,7 @@ enum Server {
         guard let today = try? await get("/api/today"), !parse(today).isEmpty else { return }
         try? today.write(to: file("today.json"), options: .atomic)
         // The photo changes when the cat does, so it is fetched once for each cat.
-        if let day = cat(today)?.day, Store.defaults.string(forKey: "catDay") != day,
+        if let day = self.today(today)?.cat?.day, Store.defaults.string(forKey: "catDay") != day,
            let jpg = try? await get("/cat/today.jpg?d=\(day)"), let small = shrink(jpg) {
             try? small.write(to: file("cat.jpg"), options: .atomic)
             Store.defaults.set(day, forKey: "catDay")
@@ -114,14 +121,26 @@ enum Server {
         return data.flatMap { String(data: $0, encoding: .utf8) } ?? "null"
     }
 
-    /// The "cat" of /api/today: the day its photo is of, and the colors that read well on it.
-    /// nil while the server has no cat yet.
-    private static func cat(_ data: Data) -> Cat? {
-        (try? JSONDecoder().decode(Today.self, from: data))?.cat
+    /// The rest of /api/today: the cat (the day its photo is of, the colors that read well on it) and the quote.
+    private static func today(_ data: Data) -> Today? {
+        try? JSONDecoder().decode(Today.self, from: data)
     }
 
-    private struct Today: Decodable { var cat: Cat? }
-    private struct Cat: Decodable { var day: String; var theme: Theme }
+    private struct Today: Decodable { var cat: Cat?; var quote: Subject? }
+    private struct Cat: Decodable { var day: String; var theme: Theme; var credit: Credit? }
+
+    /// Send a vote. It replaces the one sent before with the same id (Store.voter), and nil takes that one back.
+    /// Whether it arrived.
+    static func rate(_ kind: Kind, day: String, vote: Side?) async -> Bool {
+        guard let url = URL(string: base + "/api/rating") else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 8)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = ["kind": kind.rawValue, "day": day, "voter": Store.voter(kind, day: day), "vote": vote?.rawValue ?? NSNull()]
+        request.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        guard let (_, response) = try? await URLSession.shared.data(for: request) else { return false }
+        return (response as? HTTPURLResponse)?.statusCode == 204
+    }
 
     private static func shrink(_ jpg: Data) -> Data? {
         let options: [CFString: Any] = [

@@ -1,5 +1,5 @@
 // Checks of the parts that need no device. Run from clients/apple:
-//   swiftc Shared/Counter.swift Shared/Countdown.swift Shared/Layout.swift Tests/main.swift -o /tmp/kittyson-check && /tmp/kittyson-check
+//   swiftc Shared/Counter.swift Shared/Countdown.swift Shared/Shake.swift Shared/Layout.swift Tests/main.swift -o /tmp/kittyson-check && /tmp/kittyson-check
 
 import Foundation
 
@@ -106,6 +106,24 @@ check(at(14, 1).minute == "14:01" && at(0, 5).minute == "00:05", "time without s
 check(at(14, 1).date == "2026-11-15", "date is \(at(14, 1).date)")
 check(at(14, 1).shortDate == "26-11-15 일", "the watch's date is \(at(14, 1).shortDate)")
 check(at(0, 5).changes.count == 4 && at(14, 1).changes.count == 1, "coming changes of the prefix and the date")
+
+// ---- Shake ----
+
+/// When a wrist swinging to and fro stops the alarm, or nil. `swings` a second, for `seconds` from `from` on.
+func shaken(_ force: Double, swings: Double, from: Double = 3, seconds: Double = 10) -> Double? {
+    var shake = Shake()
+    for n in 0..<Int(15 * Shake.rate) {
+        let now = Double(n) / Shake.rate
+        let moving = now >= from && now < from + seconds
+        if shake.feel(moving ? abs(force * sin(2 * .pi * swings * (now - from))) : 0, at: 1000 + now) { return now }
+    }
+    return nil
+}
+check(shaken(3, swings: 4).map { $0 < 4 } ?? false, "a hard shake stops the alarm within a second")
+check(shaken(3, swings: 4, seconds: 0.5) != nil, "twice to and fro is enough")
+check(shaken(3, swings: 4, seconds: 0.25) == nil, "once is not")
+check(shaken(0.7, swings: 2) == nil && shaken(1.8, swings: 3) == nil, "a walking or running arm does not stop it")
+check(shaken(3, swings: 4, from: 0, seconds: 2) == nil, "the first two seconds do not count")
 
 print(failed == 0 ? "all good" : "\(failed) failed")
 exit(failed == 0 ? 0 : 1)

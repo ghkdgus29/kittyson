@@ -18,13 +18,17 @@
 		3C1998961F92AF9E3CAAD8DD /* Server.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF18E5C11BC2E9F3CC6AFAD /* Server.swift */; };
 		43DC49D869205EF6986926B3 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EC7CFC0330092D96E2A367 /* Store.swift */; };
 		450162239F004F6558811F3A /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43C15465A81CD7D1A6299CFD /* Card.swift */; };
+		547842327B58381A3F991A7C /* Rating.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B635F0CAFA19CF99364160 /* Rating.swift */; };
 		5B262E71F4D912F3DC42D99C /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43C15465A81CD7D1A6299CFD /* Card.swift */; };
+		5BA9251897CB8F726674ECCC /* Rating.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B635F0CAFA19CF99364160 /* Rating.swift */; };
 		5E1AF2DC955DBAE083DCD625 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EC7CFC0330092D96E2A367 /* Store.swift */; };
+		5FC4B327574A1773830944B7 /* Shake.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D181BB35549CE2D52BD01A /* Shake.swift */; };
 		6BE123B7B44814A280C8D207 /* Card.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43C15465A81CD7D1A6299CFD /* Card.swift */; };
 		6DF8C1824C585569D71A4D9C /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F636DCAB545CE55D3A76848 /* Timeline.swift */; };
 		7170DB401BB120C5B6636B58 /* Server.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF18E5C11BC2E9F3CC6AFAD /* Server.swift */; };
 		73859BEAFA024CD4909DFCB0 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51EC7CFC0330092D96E2A367 /* Store.swift */; };
 		74B7942206C9A084C28A36B0 /* Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5B4C13A35D7E53D11D092DB /* Layout.swift */; };
+		79AD1520E31676E54F15CD21 /* Shake.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D181BB35549CE2D52BD01A /* Shake.swift */; };
 		7A9405CC52D9F48F050BD548 /* Guide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AA3ACC3162CFAD5893B1C72 /* Guide.swift */; };
 		80189E3CE3437E8D13070FDD /* KittysonWatchWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDEAE61C5BC3E38FC953924F /* KittysonWatchWidget.swift */; };
 		8854026BA11E33BF369C5A7F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2EBD0CC21C33A72F6DC7999E /* Assets.xcassets */; };
@@ -47,6 +51,10 @@
 		B8FB6DCDDD9F8311B8598EA7 /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F636DCAB545CE55D3A76848 /* Timeline.swift */; };
 		BC9AD2059AF14A36EA624D39 /* KittysonWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6310C30FD9A0D0FD2BDB7E3E /* KittysonWatchApp.swift */; };
 		C5432504CE7C5C4E563C81DD /* Server.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF18E5C11BC2E9F3CC6AFAD /* Server.swift */; };
+		C951B46EA87A5E25277B2159 /* Rating.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B635F0CAFA19CF99364160 /* Rating.swift */; };
+		CA4F2F7DA110EA34A5DC5A32 /* Shake.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D181BB35549CE2D52BD01A /* Shake.swift */; };
+		D59499D5A81D2D6B764ECB01 /* Rating.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99B635F0CAFA19CF99364160 /* Rating.swift */; };
+		D750AFEAD0B74AFAA359872E /* Shake.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D181BB35549CE2D52BD01A /* Shake.swift */; };
 		D7F71C32029FEDD903510515 /* KittysonWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8C5736D2050AA23D1635282D /* KittysonWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DDA2A5346CA1AE089AC3DF05 /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F636DCAB545CE55D3A76848 /* Timeline.swift */; };
 		F6A13CC384AC6CE828A13683 /* Counter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4216436C53ABB89DA28A0468 /* Counter.swift */; };
@@ -132,7 +140,9 @@
 		8A3D8A00BE7D713C94E2C915 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
 		8C5736D2050AA23D1635282D /* KittysonWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KittysonWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8CF18E5C11BC2E9F3CC6AFAD /* Server.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Server.swift; sourceTree = "<group>"; };
+		99B635F0CAFA19CF99364160 /* Rating.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rating.swift; sourceTree = "<group>"; };
 		AF01CE18A62D38ACE71EC1AA /* KittysonWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KittysonWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5D181BB35549CE2D52BD01A /* Shake.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shake.swift; sourceTree = "<group>"; };
 		CDEAE61C5BC3E38FC953924F /* KittysonWatchWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KittysonWatchWidget.swift; sourceTree = "<group>"; };
 		F5B4C13A35D7E53D11D092DB /* Layout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layout.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -213,7 +223,9 @@
 				4216436C53ABB89DA28A0468 /* Counter.swift */,
 				75F0FE798C9B62F280859B97 /* JsonText.swift */,
 				F5B4C13A35D7E53D11D092DB /* Layout.swift */,
+				99B635F0CAFA19CF99364160 /* Rating.swift */,
 				8CF18E5C11BC2E9F3CC6AFAD /* Server.swift */,
+				B5D181BB35549CE2D52BD01A /* Shake.swift */,
 				51EC7CFC0330092D96E2A367 /* Store.swift */,
 				1F636DCAB545CE55D3A76848 /* Timeline.swift */,
 			);
@@ -393,7 +405,9 @@
 				FEF1DDA34D08766E2C2D3BAE /* JsonText.swift in Sources */,
 				9F862CB773D426783AAD9AA3 /* KittysonApp.swift in Sources */,
 				A7B2AFA296F56AA2738A2426 /* Layout.swift in Sources */,
+				C951B46EA87A5E25277B2159 /* Rating.swift in Sources */,
 				99C43A552E25CA420F17D22B /* Server.swift in Sources */,
+				5FC4B327574A1773830944B7 /* Shake.swift in Sources */,
 				73859BEAFA024CD4909DFCB0 /* Store.swift in Sources */,
 				DDA2A5346CA1AE089AC3DF05 /* Timeline.swift in Sources */,
 			);
@@ -409,7 +423,9 @@
 				AA672369AF0D9EA96D09FFCC /* JsonText.swift in Sources */,
 				80189E3CE3437E8D13070FDD /* KittysonWatchWidget.swift in Sources */,
 				74B7942206C9A084C28A36B0 /* Layout.swift in Sources */,
+				5BA9251897CB8F726674ECCC /* Rating.swift in Sources */,
 				C5432504CE7C5C4E563C81DD /* Server.swift in Sources */,
+				D750AFEAD0B74AFAA359872E /* Shake.swift in Sources */,
 				8EA218FB40353BEDBE9D1999 /* Store.swift in Sources */,
 				6DF8C1824C585569D71A4D9C /* Timeline.swift in Sources */,
 			);
@@ -425,7 +441,9 @@
 				F9B2A6D21DE4A5A858B104A6 /* JsonText.swift in Sources */,
 				A012BD87E0AC2731E9212D06 /* KittysonWidget.swift in Sources */,
 				0211F1BEEEE06A10D756648A /* Layout.swift in Sources */,
+				547842327B58381A3F991A7C /* Rating.swift in Sources */,
 				7170DB401BB120C5B6636B58 /* Server.swift in Sources */,
+				CA4F2F7DA110EA34A5DC5A32 /* Shake.swift in Sources */,
 				43DC49D869205EF6986926B3 /* Store.swift in Sources */,
 				B8FB6DCDDD9F8311B8598EA7 /* Timeline.swift in Sources */,
 			);
@@ -442,7 +460,9 @@
 				B6BE9B70A5C942EE8D921BD8 /* JsonText.swift in Sources */,
 				BC9AD2059AF14A36EA624D39 /* KittysonWatchApp.swift in Sources */,
 				1F586EA765C57FD8DC4CA15A /* Layout.swift in Sources */,
+				D59499D5A81D2D6B764ECB01 /* Rating.swift in Sources */,
 				3C1998961F92AF9E3CAAD8DD /* Server.swift in Sources */,
+				79AD1520E31676E54F15CD21 /* Shake.swift in Sources */,
 				5E1AF2DC955DBAE083DCD625 /* Store.swift in Sources */,
 				930BE6A07C273CA1883F1878 /* Timeline.swift in Sources */,
 			);
@@ -505,7 +525,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -524,7 +544,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -589,7 +609,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -602,7 +622,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -7,7 +7,7 @@
 | `KittysonWatch` | 애플워치 앱. 워치페이스처럼 쓰는 화면이고, 모드와 숫자 세기는 여기에만 있다 |
 | `KittysonWatchWidget` | 워치 컴플리케이션·스마트 스택 위젯. 누르면 워치 앱이 열린다 |
 | `KittysonWidget` | 아이폰 홈 화면 위젯 (Large). 고양이와 JSON을 보여 주기만 한다 |
-| `Kittyson` | 아이폰 앱. 위젯과 워치 앱을 담는 그릇이다. 열면 같은 카드와, 그 아래에 kittyson 사용법(주로 워치 앱)을 보여 준다 |
+| `Kittyson` | 아이폰 앱. 위젯과 워치 앱을 담는 그릇이다. 열면 같은 카드와, 그 아래에 오늘의 고양이와 명언 평가(👍 👎)와 출처, kittyson 사용법(주로 워치 앱)을 보여 준다 |
 
 ## 워치 앱
 
@@ -18,10 +18,11 @@
   - 숫자를 터치하면 그 시간으로 시작한다. 화면을 네 칸으로 나눈 한 칸이 숫자 하나라서 글자를 정확히 맞히지 않아도 된다. 도는 중에는 남은 시간이 나오고, 두 번 터치하면 취소한다.
   - 숫자를 길게 누르면 그 칸이 `"set"` 으로 나오고 크라운이 시간을 1분 단위로 바꾼다(1분부터 60분까지). 바꾼 시간은 그 칸에 남는다. 터치하면 그 시간으로 시작하고, 다시 길게 누르면 시작하지 않고 나온다.
   - 도는 동안에는 다른 모드에도 남은 시간이 나온다. 글자가 작아지지 않도록 날짜 줄(`"d"`) 자리를 빌린다.
-  - 끝나면 2초마다 진동이 온다(무음 모드가 아니면 소리도). 화면을 한 번 터치하면 멈춘다. kittyson이 앞에 없거나 손목을 내린 상태면 watchOS가 띄우는 알람 화면의 중지 버튼으로 멈춘다. 30분 동안 아무도 멈추지 않으면 저절로 끝난다.
+  - 끝나면 2초마다 진동이 온다(무음 모드가 아니면 소리도). 화면을 한 번 터치하거나 손목을 세게 두세 번 흔들면 멈춘다(울리고 처음 2초의 흔들림은 세지 않는다). kittyson이 앞에 없거나 손목을 내린 상태면 watchOS가 띄우는 알람 화면의 중지 버튼이나 흔들기로 멈춘다. 30분 동안 아무도 멈추지 않으면 저절로 끝난다.
   - 알람은 watchOS의 알람 세션([Alarm.swift](WatchApp/Alarm.swift))이라, 시작할 때 예약해 두면 앱이 화면에 없어도 제때 울린다.
   - 알람 세션은 **백그라운드 앱 새로 고침**이 켜져 있어야 예약된다(아이폰의 Watch 앱 → 일반 → 백그라운드 앱 새로 고침에서 맨 위 스위치와 kittyson). 저전력 모드에서는 이 기능이 꺼진다. 꺼져 있으면 watchOS가 켜겠냐고 묻고, 알람을 예약하지 못한 타이머는 대기 상태로 돌아간다.
 - **숫자 세기**에서는 `"time"` 과 `"count"` 두 줄만 크게 나온다. 한 번 터치 +1, 두 번 터치 −1, 세 번 터치 0으로. 터치마다 진동이 온다.
+- **고양이 + JSON**과 **사진 강조**에서 화면을 길게 누르면 오늘의 고양이와 명언을 평가하는 화면이 뜬다. 사진 작가와 출처도 여기에 나온다.
 - 손목을 내려 화면이 어두워지면 `"time"` 은 초 없이 시:분만 나온다.
 - 화면이 좁아서 글자를 키우는 쪽을 택했다(46mm에서 명언이 27자 이하면 17pt, 더 길거나 이름이 8자 이상이면 15~16pt, [Layout.swift](Shared/Layout.swift)의 `Rules.compact`).
   - 키를 줄인다: `time` → `t`, `date` → `d`, `weather` → `wx`, `quote` → `q`, `count` → `n`, `timer` → `tm`. `by` 는 이미 짧아서 그대로다.
@@ -62,20 +63,22 @@ Shared/          네 타깃이 같이 쓰는 코드
   Layout.swift     JSON을 칸에 맞추기: 들어가는 가장 큰 글자 크기와 줄바꿈 (웹 화면과 같은 규칙, 워치 앱은 좁아서 따로)
   Counter.swift    숫자 세기 규칙 (워치 앱)
   Countdown.swift  타이머 규칙 (워치 앱)
-  Store.swift      모드, 숫자, 타이머 저장 (워치 앱)
+  Shake.swift      손목을 흔들었는지 가리는 규칙 (워치 앱)
+  Store.swift      모드, 숫자, 타이머(워치 앱)와 이 기기가 낸 평가 저장
   Server.swift     서버에서 받아 오기, 마지막 응답을 디스크에 보관
   JsonText.swift   JSON 그리기. "time" 은 시스템 타이머 글자라 위젯에서도 초가 흐른다
   Card.swift       사진 + JSON
+  Rating.swift     좋아요·별로예요와 출처 (아이폰 앱, 워치 앱)
   Timeline.swift   위젯 갱신 (30분마다 서버 확인)
 App/ Widget/ WatchApp/ WatchWidget/   타깃마다 화면 하나씩
   App/Guide.swift  아이폰 앱에 나오는 사용법. 워치 앱의 동작을 바꾸면 이 글도 고친다
-Tests/main.swift   Layout·Counter·Countdown 점검
+Tests/main.swift   Layout·Counter·Countdown·Shake 점검
 ```
 
 점검:
 
 ```sh
-swiftc Shared/Counter.swift Shared/Countdown.swift Shared/Layout.swift Tests/main.swift -o /tmp/kittyson-check && /tmp/kittyson-check
+swiftc Shared/Counter.swift Shared/Countdown.swift Shared/Shake.swift Shared/Layout.swift Tests/main.swift -o /tmp/kittyson-check && /tmp/kittyson-check
 ```
 
 시뮬레이터로 로컬 서버를 볼 때:

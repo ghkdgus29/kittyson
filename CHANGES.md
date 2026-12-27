@@ -17,7 +17,7 @@
 | 명언을 어디선가 가져오기 | 위키인용집에서 가져온 말 중에서 Claude가 고르는 방법을 더했다([quotes/wikiquote.py](src/kittyson/quotes/wikiquote.py), `FoundQuoteWriter`). Claude가 떠올리는 방법과 하루씩 번갈아 쓴다. |
 
 - 넣지 않은 곳: Pexels는 새 API 키 발급이 멈춰 있다. Unsplash는 사진을 자기 주소로 직접 불러 쓰라고 해서, 서버가 받아 잘라 두는 방식과 맞지 않는다.
-- 앱의 평가 화면은 다음 빌드부터 나온다. 그때까지는 평가가 들어오지 않는다.
+- 앱의 평가 화면은 1.1부터 나온다. 1.1에는 타이머가 울릴 때 손목을 흔들어 끄는 기능도 들어 있다([Shake.swift](clients/apple/Shared/Shake.swift)).
 
 # 2026-11-24에 바뀐 것
 

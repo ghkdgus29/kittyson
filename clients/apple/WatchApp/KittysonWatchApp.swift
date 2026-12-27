@@ -14,6 +14,7 @@ struct KittysonWatchApp: App {
 /// The watch face, as far as an app can be one: the card on the whole screen, with the
 /// system's own clock hidden. The crown is the slider. Tap to count, or to run the timer.
 /// The timer's lengths are an array of four, two to a row: a tap on a number starts it.
+/// A long press on the cat, in the two modes without taps, asks whether it is a good one.
 struct Screen: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.isLuminanceReduced) private var dimmed
@@ -23,6 +24,7 @@ struct Screen: View {
     @State private var counter = Store.counter
     @State private var crown = 0.0
     @State private var setting: Int?         // the length the crown is setting, when it is not picking the mode
+    @State private var rating = false
     @State private var touch = CGPoint.zero  // where the finger last came down
 
     var body: some View {
@@ -48,6 +50,9 @@ struct Screen: View {
                 mode = Mode.allCases[stop]
                 Store.mode = mode
             }
+        }
+        .sheet(isPresented: $rating) {
+            ScrollView { RatingPanel(snapshot: snapshot).padding(.horizontal, 6) }
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -93,9 +98,15 @@ struct Screen: View {
     }
 
     /// A long press on a length of the waiting timer hands the crown to it, and another hands it back.
+    /// In the two modes without taps it opens the rating.
     private func hold() {
-        guard mode == .timer, alarm.timer.end == nil else { return }
-        set(setting == nil ? slot : nil)
+        if mode == .timer, alarm.timer.end == nil {
+            set(setting == nil ? slot : nil)
+        } else if mode == .json || mode == .photo, !snapshot.rated.isEmpty {
+            rating = true
+        } else {
+            return
+        }
         WKInterfaceDevice.current().play(.click)
     }
 
