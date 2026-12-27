@@ -3,7 +3,8 @@
 Once a day, at 23:00, tomorrow's are made. Once more when the server starts, for today's:
 they are missing on the first start, or after a night the server was off. What fails is
 tried again every ten minutes, so the evening's tries are over before the day begins, and
-the person who runs the server is told (notify.py).
+the person who runs the server is told (notify.py). They can have it tried once more by hand:
+POST /api/make (main.py).
 """
 
 import asyncio
@@ -37,6 +38,7 @@ class Scheduler:
         self._notifier = notifier
         self._tz = tz
         self._task: asyncio.Task | None = None
+        self._making = asyncio.Lock()  # so a making by hand and one of the evening do not make the same day twice
 
     def start(self) -> None:
         self._task = asyncio.create_task(self.run())
@@ -65,10 +67,25 @@ class Scheduler:
             if not jobs:
                 return
 
+    async def make_once(self, day: date) -> dict[str, str]:
+        """Have every job make the day's, one try each. What went wrong, by the name of the job."""
+        failed = {}
+        for job in self._jobs:
+            try:
+                await self._run(job, day)
+            except Exception as exc:
+                log.warning("%s of %s not made by hand: %r", job.name, day, exc)
+                failed[job.name] = f"{type(exc).__name__}: {exc}"[:300]
+        return failed
+
+    async def _run(self, job: Job, day: date) -> None:
+        async with self._making:
+            await asyncio.wait_for(job.make(day), self.JOB_TIMEOUT)
+
     async def _try(self, job: Job, day: date, tries: int) -> bool:
         """Whether the job made the day's."""
         try:
-            await asyncio.wait_for(job.make(day), self.JOB_TIMEOUT)
+            await self._run(job, day)
             return True
         except Exception as exc:
             log.warning("%s of %s not made (try %s of %s): %r", job.name, day, tries, self.MAX_TRIES, exc)
@@ -83,7 +100,7 @@ class Scheduler:
             minutes = int(self.RETRY.total_seconds() // 60)
             ending = f"{minutes}분 간격으로 {self.MAX_TRIES - tries}번 더 시도합니다."
         else:
-            ending = f"{tries}번 모두 실패해서 더 시도하지 않습니다. 이 날은 가장 최근 고양이, 목록에 있는 명언이 대신 나옵니다."
+            ending = f"{tries}번 모두 실패해서 더 시도하지 않습니다. 고양이나 명언이 없는 날은 화면을 받을 수 없습니다. POST /api/make?day={day} 로 다시 만들어 볼 수 있습니다."
         reason = f"{type(exc).__name__}: {exc}"[:300]
         await self._notifier.send(f"🐱 kittyson: {day} {job.name} 만들기에 실패했어요.\n{reason}\n{ending}")
 

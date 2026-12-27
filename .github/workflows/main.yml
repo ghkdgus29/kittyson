@@ -15,6 +15,8 @@ jobs:
       uses: actions/checkout@v4
     - name: Set up uv
       uses: astral-sh/setup-uv@v6
+    - name: Start PostgreSQL
+      run: docker compose -f docker-compose.dev.yml up -d --wait
     - name: Run tests
       run: uv run pytest -q
 
@@ -28,10 +30,15 @@ jobs:
         TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
         SERVER_TS_IP: ${{ secrets.SERVER_TS_IP }}
         SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        ENV_FILE_CONTENT: ${{ secrets.ENV_FILE_CONTENT }}
       run: |
         missing=""
         for name in DOCKERHUB_USERNAME DOCKERHUB_TOKEN TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET SERVER_TS_IP SSH_PRIVATE_KEY; do
           if [ -z "${!name}" ]; then missing="$missing $name"; fi
+        done
+        # 서버의 .env가 될 내용. 하나라도 빠지면 DB나 공개 주소, 고양이 고르기가 안 되니 서버를 건드리기 전에 멈춘다
+        for name in POSTGRES_PASSWORD CLAUDE_CODE_OAUTH_TOKEN COMPOSE_PROFILES TUNNEL_TOKEN; do
+          if ! grep -qE "^[[:space:]]*$name=[^[:space:]]" <<< "$ENV_FILE_CONTENT"; then missing="$missing ENV_FILE_CONTENT의_$name"; fi
         done
         if [ -z "$missing" ]; then
           echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -96,7 +103,6 @@ jobs:
           mkdir -p data
 
           # 서버에서 직접 docker compose up/restart 해도 되도록 .env를 남겨둔다 (본인만 읽기)
-          # ENV_FILE_CONTENT는 선택이다. 비어 있으면 기본 설정으로 뜬다.
           umask 077
           cat > .env <<'ENVEOF'
           ${{ secrets.ENV_FILE_CONTENT }}

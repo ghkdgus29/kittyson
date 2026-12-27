@@ -1,5 +1,6 @@
 // kittyson screen: show the "widget" of /api/today as-is, tick "time" every second, poll every minute.
 // The same answer names the cat: the day its photo is of, and the text colors the server measured on it.
+// A button opens a sheet that says whom today's cat and quote are from.
 
 const POLL_MS = 60_000;
 const API = "/api/today";
@@ -13,6 +14,8 @@ const $card = document.getElementById("card");
 const $json = document.getElementById("json");
 const $bg = document.getElementById("bg");
 const $mode = document.getElementById("mode");
+const $credits = document.getElementById("credits");
+const $sheet = document.getElementById("sheet");
 
 // The mode and the count are kept on this device. Storage can be blocked: then they just reset.
 function load(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -116,7 +119,9 @@ let before = 0;
 let tapTimer = null;
 
 function tap(event) {
-  if (mode !== "count" || event.target === $mode) return;
+  if (event.target === $mode || event.target === $credits || $sheet.contains(event.target)) return;
+  if (!$sheet.hidden) { openSheet(false); return; } // a tap beside the sheet closes it, and counts nothing
+  if (mode !== "count") return;
   if (taps === 0) before = count;
   taps += 1;
   count = taps === 1 ? before + 1 : taps === 2 ? Math.max(before - 1, 0) : 0;
@@ -124,6 +129,50 @@ function tap(event) {
   show();
   clearTimeout(tapTimer);
   tapTimer = setTimeout(() => { taps = 0; }, TAP_MS);
+}
+
+// Credits: whom today's photo and quote are from. Rating them is for the apps only.
+const KINDS = { cat: "고양이", quote: "명언" };
+let credits = {}; // what is on the screen: a credit, or null when there is nobody to name
+
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+function link(text, url) {
+  if (!/^https?:\/\//.test(url ?? "")) return document.createTextNode(text);
+  const a = element("a", "", text);
+  Object.assign(a, { href: url, target: "_blank", rel: "noopener" });
+  return a;
+}
+
+function drawSheet() {
+  const rows = [];
+  for (const [kind, name] of Object.entries(KINDS)) {
+    const credit = credits[kind];
+    if (!credit) continue;
+    const line = element("p", "credit", `${name} · `);
+    line.append(link(credit.name, credit.url));
+    if (credit.license) line.append(" · ", link(credit.license, credit.license_url));
+    if (kind === "cat") line.append(" · 정사각형으로 자름");
+    rows.push(line);
+  }
+  $sheet.replaceChildren(...rows);
+}
+
+function openSheet(open) {
+  $sheet.hidden = !open;
+  $credits.setAttribute("aria-expanded", String(open));
+}
+
+function showCredits(cat, quote) {
+  credits = { cat: cat.credit, quote: quote.credit };
+  drawSheet();
+  $credits.hidden = !$sheet.childElementCount;
+  if ($credits.hidden) openSheet(false);
 }
 
 function scheduleTick() {
@@ -134,7 +183,7 @@ function scheduleTick() {
 
 // The photo and its colors change together, once the new photo has arrived.
 function showCat(cat) {
-  if (!cat || cat.day === shownDay) return; // no cat yet: the plain card and the default colors stay
+  if (cat.day === shownDay) return;
   const img = new Image();
   img.onload = () => {
     $bg.src = img.src;
@@ -160,12 +209,13 @@ async function poll() {
   try {
     const res = await fetch(API, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { widget, cat } = await res.json();
+    const { widget, cat, quote } = await res.json();
     const serverMs = Date.parse(`${widget.date}T${widget.time}Z`);
     if (!Number.isNaN(serverMs)) offsetMs = serverMs - Date.now();
     data = widget;
     show();
     showCat(cat);
+    showCredits(cat, quote);
   } catch (err) {
     // Keep the clock running on whatever we had.
     console.warn("kittyson poll failed:", err);
@@ -176,6 +226,7 @@ async function poll() {
 setMode(mode);
 $mode.addEventListener("input", () => setMode(MODES[$mode.value]));
 $card.addEventListener("click", tap);
+$credits.addEventListener("click", () => openSheet($sheet.hidden));
 
 poll();
 scheduleTick();

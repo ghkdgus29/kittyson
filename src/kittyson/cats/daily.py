@@ -1,8 +1,9 @@
 """The cat of each day: one photo, cropped to a square, with the text colors that suit it.
 
-Kept as data/cats/daily/YYYY-MM-DD.jpg + .json. A day's cat is made once, ahead of the day
-(scheduler.py), and does not change after that. No photo is used twice: each cat keeps the
-id its photo has at the source, and a new photo is picked among the ids not seen yet.
+Kept in the table cats, and the photo as data/cats/daily/YYYY-MM-DD.jpg. A day's cat is made
+once, ahead of the day (scheduler.py), and does not change after that. No photo is used twice:
+each cat keeps the id its photo has at the source, and a new photo is picked among the ids not
+seen yet (pick.py), with an eye on what people thought of the earlier ones (ratings.py).
 """
 
 import asyncio
@@ -12,85 +13,117 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel
+
 from kittyson import theme as theming
+from kittyson.config import settings
+from kittyson.credit import Credit
+from kittyson.db import Database
 from kittyson.images import jpeg, square
-from kittyson.store import DayRecord, DayStore, write
+from kittyson.ratings import Ratings, Taste
 from kittyson.theme import Theme
 
 log = logging.getLogger(__name__)
 
 
-class Cat(DayRecord):
-    source: str                # where the photo came from: "pixabay"
-    id: str = ""               # the photo's id there. "" for cats saved before ids were kept
-    skipped: list[str] = []    # ids looked at on the way to this photo that turned out not to be cats
+class Cat(BaseModel):
+    day: date
+    source: str                # where the photo came from: "pixabay", "wikimedia"
+    photo_id: str              # the photo's id there
+    credit: Credit | None = None
     theme: Theme = Theme()
+
+    @property
+    def photo(self) -> Path:
+        return settings.cats_daily / f"{self.day}.jpg"
 
 
 @dataclass(frozen=True)
 class Photo:
+    source: str
     id: str
     data: bytes                     # an image file, as downloaded
-    skipped: tuple[str, ...] = ()
+    credit: Credit | None = None
 
 
-class Source(Protocol):
-    key: str
-
-    async def pick(self, seen: set[str]) -> Photo:
-        """A cat photo whose id is not in `seen`."""
+class Picker(Protocol):
+    async def pick(self, day: date, taste: Taste[Cat]) -> Photo:
+        """A cat photo not seen before. `taste`: the rated cats so far."""
         ...
 
 
-class CatStore(DayStore[Cat]):
-    def __init__(self, directory: Path):
-        super().__init__(directory, Cat)
+class NoCat(LookupError):
+    """The day has no cat: it is not made yet, or could not be made."""
 
-    def photo(self, day: date) -> Path:
-        return self.path(day, ".jpg")
 
-    def save_with_photo(self, cat: Cat, photo: bytes) -> None:
-        write(self.photo(cat.day), photo)  # the photo first: a saved cat always has one
-        self.save(cat)
+class CatStore:
+    def __init__(self, db: Database):
+        self._db = db
 
-    def seen(self) -> set[str]:
+    async def has(self, day: date) -> bool:
+        return bool(await self._db.one("SELECT 1 FROM cats WHERE day = %(day)s", {"day": day}))
+
+    async def get(self, day: date) -> Cat:
+        """The day's cat. Raises NoCat when it has none."""
+        row = await self._db.one("SELECT * FROM cats WHERE day = %(day)s", {"day": day})
+        if not row:
+            raise NoCat(f"no cat for {day}")
+        return Cat.model_validate(row)
+
+    async def save(self, cat: Cat) -> None:
+        await self._db.run(
+            """INSERT INTO cats (day, source, photo_id, credit, theme)
+               VALUES (%(day)s, %(source)s, %(photo_id)s, %(credit)s, %(theme)s)""",
+            cat.model_dump()
+            | {"credit": cat.credit and Jsonb(cat.credit.model_dump()), "theme": Jsonb(cat.theme.model_dump())},
+        )
+
+    async def skip(self, photo_id: str) -> None:
+        """Remember a photo that was looked at and passed over."""
+        await self._db.run(
+            "INSERT INTO skipped_photos (photo_id) VALUES (%(photo_id)s) ON CONFLICT DO NOTHING", {"photo_id": photo_id}
+        )
+
+    async def seen(self) -> set[str]:
         """Every photo id used or skipped so far."""
-        cats = [cat for day in self.days() if (cat := self.load(day))]
-        return {id for cat in cats for id in (cat.id, *cat.skipped) if id}
+        rows = await self._db.all("SELECT photo_id FROM cats UNION SELECT photo_id FROM skipped_photos")
+        return {row["photo_id"] for row in rows}
 
 
 class DailyCat:
     name = "고양이"
 
-    def __init__(self, source: Source, store: CatStore, size: int):
-        self._source = source
+    def __init__(self, picker: Picker, store: CatStore, ratings: Ratings, size: int):
+        self._picker = picker
         self._store = store
+        self._ratings = ratings
         self._size = size
 
-    def get(self, day: date) -> Cat | None:
-        """The day's cat. While it is not there, the most recent one before it."""
-        return self._store.load(day) or next(iter(self._store.before(day, 1)), None)
-
-    def photo(self, cat: Cat) -> Path:
-        return self._store.photo(cat.day)
+    async def get(self, day: date) -> Cat:
+        """The day's cat. Raises NoCat when it has none."""
+        return await self._store.get(day)
 
     async def make(self, day: date) -> None:
         """Pick and save the day's cat. Does nothing when the day has one."""
-        if self._store.load(day):
+        if await self._store.has(day):
             return
-        photo = await self._source.pick(self._store.seen())
+        photo = await self._picker.pick(day, await self._ratings.taste("cat", Cat))
         # Decoding, cropping and measuring a photo keeps a CPU busy: not on the event loop.
-        cat = await asyncio.to_thread(self._save, day, photo)
-        log.info("cat of %s: %s photo %s, %s text", day, cat.source, cat.id, cat.theme.mode)
+        cat = await asyncio.to_thread(self._crop, day, photo)
+        await self._store.save(cat)  # after its photo: a saved cat always has one
+        log.info("cat of %s: %s photo %s, %s text", day, cat.source, cat.photo_id, cat.theme.mode)
 
-    def _save(self, day: date, photo: Photo) -> Cat:
+    def _crop(self, day: date, photo: Photo) -> Cat:
+        """The day's cat, with the square cut out of the photo written to its file."""
         image = square(photo.data, self._size)
         cat = Cat(
             day=day,
-            source=self._source.key,
-            id=photo.id,
-            skipped=list(photo.skipped),
+            source=photo.source,
+            photo_id=photo.id,
+            credit=photo.credit,
             theme=theming.analyze(image),
         )
-        self._store.save_with_photo(cat, jpeg(image))
+        cat.photo.parent.mkdir(parents=True, exist_ok=True)
+        cat.photo.write_bytes(jpeg(image))
         return cat

@@ -1,3 +1,24 @@
+# 2026-12-26에 바뀐 것
+
+| 요청 | 바뀐 것 |
+| --- | --- |
+| 명언이나 고양이가 좋은지 나쁜지 체크하기 | 아이폰 앱과 워치 앱에 👍 👎 를 넣었다. `POST /api/rating` 이 받아 `votes` 표에 남긴다([ratings.py](src/kittyson/ratings.py)). 누구나 익명으로 누른다. |
+| 웹에서는 투표하지 못하게 하기 | 웹 화면에는 👍 👎 가 없고, 사진 작가와 출처를 보여 주는 ⓘ 버튼만 있다. |
+| 한 기기가 계속 투표하지 못하게 하기 | 앱이 고양이와 명언마다 날마다 새 임의의 id를 만들어 보내고, 서버는 id마다 한 표만 센다. 투표는 오늘 것만 받는다. |
+| 피드백을 다음 이미지 선택에 반영하기 | 좋아한 사진과 별로였던 사진을 후보 다섯 장과 함께 Claude에게 보여 주고, 취향에 가장 맞는 것을 고르게 한다([cats/check.py](src/kittyson/cats/check.py), [cats/pick.py](src/kittyson/cats/pick.py)). 평가가 없으면 전처럼 다음 사진이다. |
+| 피드백을 다음 명언에 반영하기 | 좋아한 명언과 별로였던 명언을 프롬프트에 넣는다([quotes/write.py](src/kittyson/quotes/write.py)). |
+| 이미지 가져오는 곳 늘리기 | Wikimedia Commons의 고양이 우수 사진을 더했다([cats/wikimedia.py](src/kittyson/cats/wikimedia.py)). Pixabay와 하루씩 번갈아 쓰고, 한쪽이 안 되면 다른 쪽을 쓴다. 작가와 라이선스를 웹은 ⓘ 버튼, 앱은 평가 화면에서 보여 준다. |
+| 흩어진 데이터를 DB로 모으기 | 날짜별 JSON 파일을 PostgreSQL의 표 넷(`cats`, `skipped_photos`, `quotes`, `votes`)으로 바꿨다([schema.sql](src/kittyson/schema.sql), [db.py](src/kittyson/db.py)). 사진만 파일로 남는다. `store.py` 는 없앴다. 이전 JSON 기록은 옮기지 않는다. 그래서 전에 나온 고양이와 명언이 다시 나올 수 있다. |
+| 넘긴 사진을 따로 관리하기 | 날마다의 기록에 붙이던 넘긴 사진의 id(`Cat.skipped`)를 `skipped_photos` 표로 옮겼다. 넘기는 순간 바로 적어서, 고르다 실패하거나 서버가 다시 시작돼도 같은 사진을 또 보지 않는다. |
+| 그날 고양이나 명언이 없으면 오류 내기 | 전에는 가장 최근 고양이와, 정해 둔 목록(`QUOTES`)의 명언을 대신 보여 줬다. 이제 `CatStore.get` 은 `NoCat` 을, `QuoteStore.get` 은 `NoQuote` 를 내고 `/api/today` 는 503을 준다. 목록은 없앴다. |
+| 만들기에 실패했을 때 직접 만들기 | `POST /api/make` 가 오늘이나 내일 것 중 없는 것을 바로 만든다([main.py](src/kittyson/main.py), `Scheduler.make_once`). `KITTYSON_ADMIN_TOKEN` 을 아는 사람만 쓸 수 있다. |
+| 한번 나온 명언은 다시 나오지 않게 하기 | 전에는 최근 60개만 피했다. 이제 지금까지의 명언 전부와 비교한다([quotes/write.py](src/kittyson/quotes/write.py)). |
+| 명언도 고양이처럼 패키지로 나누기 | `quote.py` 를 [quotes/](src/kittyson/quotes/)로 나눴다: `daily`(하루치와 DB), `write`(Claude가 고르기), `found`, `wikiquote`(가져오기). |
+| 명언을 어디선가 가져오기 | 위키인용집에서 가져온 말 중에서 Claude가 고르는 방법을 더했다([quotes/wikiquote.py](src/kittyson/quotes/wikiquote.py), `FoundQuoteWriter`). Claude가 떠올리는 방법과 하루씩 번갈아 쓴다. |
+
+- 넣지 않은 곳: Pexels는 새 API 키 발급이 멈춰 있다. Unsplash는 사진을 자기 주소로 직접 불러 쓰라고 해서, 서버가 받아 잘라 두는 방식과 맞지 않는다.
+- 앱의 평가 화면은 다음 빌드부터 나온다. 그때까지는 평가가 들어오지 않는다.
+
 # 2026-11-24에 바뀐 것
 
 요청한 수정사항마다 무엇이 어떻게 바뀌었는지 적는다. 커밋은 `c5e52c4`.
@@ -6,8 +27,8 @@
 
 | 요청 | 바뀐 것 |
 | --- | --- |
-| 저장 경로가 day가 들어간 `_path` 임을 암묵적으로 알아야 한다 | 날짜별 파일의 위치는 [store.py](src/kittyson/store.py)의 `DayStore` 만 안다. 다른 코드는 `load(day)`, `save(record)`, `before(day)` 로 날짜를 넘겨서 읽고 쓴다. 고양이와 명언이 같은 `DayStore` 를 쓴다. |
-| theme, info가 dict이고 버전으로 관리된다 | 둘 다 필드가 있는 pydantic 모델이 됐다: `Cat`([cats/daily.py](src/kittyson/cats/daily.py)), `Theme`([theme.py](src/kittyson/theme.py)), `Quote`([quote.py](src/kittyson/quote.py)). 버전 번호와 버전에 따른 분기는 없앴다. |
+| 저장 경로가 day가 들어간 `_path` 임을 암묵적으로 알아야 한다 | 날짜별 파일의 위치는 `store.py`(2026-12-26에 없앰)의 `DayStore` 만 안다. 다른 코드는 `load(day)`, `save(record)`, `before(day)` 로 날짜를 넘겨서 읽고 쓴다. 고양이와 명언이 같은 `DayStore` 를 쓴다. |
+| theme, info가 dict이고 버전으로 관리된다 | 둘 다 필드가 있는 pydantic 모델이 됐다: `Cat`([cats/daily.py](src/kittyson/cats/daily.py)), `Theme`([theme.py](src/kittyson/theme.py)), `Quote`([quotes/daily.py](src/kittyson/quotes/daily.py)). 버전 번호와 버전에 따른 분기는 없앴다. |
 | `save_square` 를 스레드풀로 빼기 | 자르고 글자색을 재는 `DailyCat._save` 를 `asyncio.to_thread` 로 돌린다. |
 | 이미지 중복 검증 (id 필요) | 그날의 기록에 Pixabay 사진 id(`Cat.id`)와 건너뛴 사진의 id(`Cat.skipped`)를 남긴다. 새로 고를 때 지금까지의 id(`CatStore.seen()`)는 건너뛴다. |
 | provider의 랜덤성 빼기 | 사진은 Pixabay에서만 가져온다(`cats/local.py`, `cats/cataas.py` 삭제). 인기순 검색 결과에서 아직 쓰지 않은 첫 고양이 사진을 고른다([cats/pixabay.py](src/kittyson/cats/pixabay.py)). 같은 상태에서는 항상 같은 사진이다. |

@@ -40,7 +40,7 @@ class Theme(BaseModel):
     mode: Literal["light", "dark"] = "light"       # the letters, not the photo
     punct: str = "#ffffff"
     key: str = "#9cdcfe"
-    string: str = Field("#ffd9a8", alias="str")    # "str" in the JSON
+    string: str = Field(default="#ffd9a8", validation_alias="str", serialization_alias="str")  # "str" in the JSON
     halo: str = "#000000"
     halo_alpha: float = 0.9
     luma: tuple[float, float, float] = (0.0, 0.0, 0.0)  # the photo's 10th, 50th and 90th percentile brightness
@@ -57,7 +57,8 @@ def luminance(rgb: tuple[float, float, float]) -> float:
 
 
 def hex_luminance(color: str) -> float:
-    return luminance(tuple(int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)))
+    r, g, b = (int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    return luminance((r, g, b))
 
 
 def contrast(a: float, b: float) -> float:

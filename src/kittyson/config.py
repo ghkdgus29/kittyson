@@ -20,9 +20,9 @@ class Settings(BaseSettings):
 
     cat_size: int = 1024
 
-    # A pixabay.com API key (free, pixabay.com/api/docs). The cats come from Pixabay: without a key no new cat is made.
+    # A pixabay.com API key (free, pixabay.com/api/docs). Without it the cats come from Wikimedia Commons alone.
     pixabay_key: str = ""
-    # The model that looks at a Pixabay photo to see whether it is a cat. A full model id or a claude CLI alias.
+    # The model that looks at a photo to see whether it is a cat people would like. A full model id or a claude CLI alias.
     cat_model: str = "claude-opus-5-5"
 
     # The model that picks the day's quote.
@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     telegram_token: str = ""
     telegram_chat: str = ""
 
+    # Whoever sends it may have a day's cat and quote made: POST /api/make. Without it nobody may.
+    admin_token: str = ""
+
+    # PostgreSQL. The default is the one of docker-compose.dev.yml.
+    database_url: str = "postgresql://kittyson:kittyson@localhost:5433/kittyson"
+
+    # The cat photos and the logs.
     data_dir: Path = Path("data")
 
     # Log file cap: one file is at most log_max_mb, and log_backups older files are kept.
@@ -43,10 +50,6 @@ class Settings(BaseSettings):
     @property
     def cats_daily(self) -> Path:
         return self.data_dir / "cats" / "daily"
-
-    @property
-    def quotes(self) -> Path:
-        return self.data_dir / "quotes"
 
     @property
     def logs(self) -> Path:

@@ -1,21 +1,23 @@
-import json
 from datetime import date
-from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from PIL import Image
 
-from kittyson.cats import Cat, CatStore, DailyCat, Photo
+from kittyson.cats import CatStore, DailyCat, NoCat, Photo
+from kittyson.config import settings
+from kittyson.credit import Credit
+from kittyson.db import Database
 from kittyson.images import square
-from kittyson.theme import Theme
-from tests.conftest import FakeSource, make_jpeg
+from kittyson.ratings import Ratings
+from tests.conftest import FakePicker, make_jpeg
 
 DAY = date(2026, 11, 11)
 YESTERDAY = date(2026, 11, 10)
 
 
-def daily(tmp_path: Path, source: FakeSource, size: int = 64) -> DailyCat:
-    return DailyCat(source, CatStore(tmp_path), size)
+def daily(db: Database, picker: FakePicker, size: int = 64) -> DailyCat:
+    return DailyCat(picker, CatStore(db), Ratings(db, settings.tz), size)
 
 
 def test_square_crops_center_to_size():
@@ -23,95 +25,70 @@ def test_square_crops_center_to_size():
     assert img.size == (256, 256)
 
 
-async def test_a_made_cat_is_a_square_photo_and_a_record_next_to_it(tmp_path: Path, jpeg_bytes: bytes):
-    cats = daily(tmp_path, FakeSource(Photo(id="42", data=jpeg_bytes, skipped=("7",))), size=128)
-    assert cats.get(DAY) is None
-
+async def test_a_made_cat_is_a_square_photo_and_a_row(db: Database, jpeg_bytes: bytes):
+    cats = daily(db, FakePicker(Photo(source="fake", id="42", data=jpeg_bytes)), size=128)
     await cats.make(DAY)
-    cat = cats.get(DAY)
-    assert (cat.day, cat.source, cat.id, cat.skipped) == (DAY, "fake", "42", ["7"])
-    assert cats.photo(cat) == tmp_path / "2026-11-11.jpg"
-    assert Image.open(cats.photo(cat)).size == (128, 128)
-
-    saved = json.loads((tmp_path / "2026-11-11.json").read_text(encoding="utf-8"))
-    assert saved["id"] == "42" and saved["theme"]["str"] == cat.theme.string
-    assert "v" not in saved  # no versions: a record is its fields
+    cat = await cats.get(DAY)
+    assert (cat.day, cat.source, cat.photo_id) == (DAY, "fake", "42")
+    assert cat.photo == settings.data_dir / "cats" / "daily" / "2026-11-11.jpg"
+    assert Image.open(cat.photo).size == (128, 128)
 
 
-async def test_a_day_is_made_once_and_stays_the_same_after_a_restart(tmp_path: Path):
-    source = FakeSource()
-    cats = daily(tmp_path, source)
+async def test_a_day_is_made_once_and_stays_the_same_after_a_restart(db: Database):
+    picker = FakePicker()
+    cats = daily(db, picker)
     await cats.make(DAY)
     await cats.make(DAY)
-    assert len(source.seen) == 1
+    assert len(picker.tastes) == 1
 
-    again = daily(tmp_path, source)
+    again = daily(db, picker)
     await again.make(DAY)
-    assert len(source.seen) == 1 and again.get(DAY) == cats.get(DAY)
+    assert len(picker.tastes) == 1 and await again.get(DAY) == await cats.get(DAY)
 
 
-async def test_the_theme_is_read_off_the_photo(tmp_path: Path):
-    cats = daily(tmp_path, FakeSource(Photo(id="1", data=make_jpeg(color=(250, 250, 250)))))
+async def test_the_theme_is_read_off_the_photo(db: Database):
+    cats = daily(db, FakePicker(Photo(source="fake", id="1", data=make_jpeg(color=(250, 250, 250)))))
     await cats.make(DAY)
-    assert cats.get(DAY).theme.mode == "dark"  # a white photo wants dark letters
+    assert (await cats.get(DAY)).theme.mode == "dark"  # a white photo wants dark letters
 
 
-async def test_the_source_is_told_every_photo_used_or_skipped_so_far(tmp_path: Path, jpeg_bytes: bytes):
-    source = FakeSource(
-        Photo(id="10", data=jpeg_bytes, skipped=("8", "9")),
-        Photo(id="11", data=jpeg_bytes),
-        Photo(id="12", data=jpeg_bytes),
-    )
-    cats = daily(tmp_path, source)
-    for day in (date(2026, 11, 9), YESTERDAY, DAY):
-        await cats.make(day)
-    assert source.seen == [set(), {"8", "9", "10"}, {"8", "9", "10", "11"}]
+async def test_every_photo_used_or_skipped_so_far_is_known(db: Database):
+    store, cats = CatStore(db), daily(db, FakePicker())
+    assert await store.seen() == set()
+    await cats.make(YESTERDAY)
+    await cats.make(DAY)
+    for photo_id in ("8", "9", "9", "1"):  # one again, and one that was used after all
+        await store.skip(photo_id)
+    assert await store.seen() == {"1", "2", "8", "9"}
 
 
-async def test_a_day_without_a_cat_shows_the_most_recent_one(tmp_path: Path):
-    cats = daily(tmp_path, FakeSource(Photo(id="1", data=make_jpeg()), RuntimeError("down")))
+async def test_a_day_without_a_cat_is_an_error_whatever_the_days_around_it_have(db: Database):
+    cats = daily(db, FakePicker(Photo(source="fake", id="1", data=make_jpeg()), RuntimeError("down")))
     await cats.make(YESTERDAY)
     with pytest.raises(RuntimeError):
         await cats.make(DAY)
 
-    cat = cats.get(DAY)
-    assert cat.day == YESTERDAY and cats.photo(cat).exists()
-    assert cats.get(YESTERDAY - (DAY - YESTERDAY)) is None  # nothing before the first cat
+    with pytest.raises(NoCat, match="no cat for 2026-11-11"):
+        await cats.get(DAY)
+    assert (await cats.get(YESTERDAY)).photo.exists()
 
 
-def test_cats_saved_before_there_were_ids_are_still_read(tmp_path: Path, jpeg_bytes: bytes):
-    theme = {"mode": "dark", "punct": "#101010", "key": "#054565", "str": "#623705", "halo": "#ffffff",
-             "halo_alpha": 0.86, "luma": [0.177, 0.413, 0.863]}  # fmt: skip
-    old = {
-        "2026-11-09": {"name": "탱자", "mood": "snacky", "source": "cataas"},
-        "2026-11-10": {"v": 4, "source": "pixabay", "theme": theme},
-    }
-    for day, record in old.items():
-        (tmp_path / f"{day}.json").write_text(json.dumps(record), encoding="utf-8")
-        (tmp_path / f"{day}.jpg").write_bytes(jpeg_bytes)
-    store = CatStore(tmp_path)
-
-    assert store.load(date(2026, 11, 9)) == Cat(day=date(2026, 11, 9), source="cataas")
-    cat = store.load(YESTERDAY)
-    assert cat.source == "pixabay" and cat.id == "" and cat.theme == Theme.model_validate(theme)
-    assert store.seen() == set()  # a cat without an id rules no photo out
+async def test_where_the_photo_is_from_and_whom_it_is_from_is_kept(db: Database, jpeg_bytes: bytes):
+    credit = Credit(name="누구 / 어디", url="https://example.com/1", license="CC BY 4.0")
+    cats = daily(db, FakePicker(Photo(source="wikimedia", id="c1", data=jpeg_bytes, credit=credit)))
+    await cats.make(DAY)
+    cat = await cats.get(DAY)
+    assert (cat.source, cat.credit) == ("wikimedia", credit)
 
 
-def test_a_record_that_cannot_be_read_is_no_cat(tmp_path: Path):
-    (tmp_path / "2026-11-11.json").write_text("{half a file", encoding="utf-8")
-    (tmp_path / "2026-11-10.json").write_text(json.dumps({"theme": "no source"}), encoding="utf-8")
-    (tmp_path / "notes.json").write_text("{}", encoding="utf-8")
-    store = CatStore(tmp_path)
-    assert store.load(DAY) is None and store.load(YESTERDAY) is None
-    assert store.before(date(2026, 12, 1)) == []
-
-
-async def test_before_lists_earlier_days_newest_first(tmp_path: Path):
-    cats = daily(tmp_path, FakeSource())
-    days = [date(2026, 11, n) for n in (8, 9, 10, 11)]
-    for day in days:
+async def test_the_picker_is_told_which_cats_were_liked(db: Database, ratings: Ratings):
+    picker = FakePicker()
+    cats = daily(db, picker)
+    days = [date(2026, 11, n) for n in (8, 9, 10)]
+    for day, kind, side in zip(days, ("cat", "cat", "quote"), ("up", "down", "up"), strict=True):
         await cats.make(day)
-    store = CatStore(tmp_path)
-    assert [cat.day for cat in store.before(DAY)] == [days[2], days[1], days[0]]
-    assert [cat.day for cat in store.before(DAY, 2)] == [days[2], days[1]]
-    assert store.days() == days[::-1]
+        await ratings.vote(day, kind, uuid4(), side)
+
+    await cats.make(DAY)
+    taste = picker.tastes[-1]
+    assert (taste.liked, taste.disliked) == ([await cats.get(days[0])], [await cats.get(days[1])])

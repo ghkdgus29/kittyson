@@ -1,0 +1,24 @@
+# 로컬 개발과 테스트(CI 포함)에 쓰는 PostgreSQL. 배포용은 docker-compose.yml 이다.
+#   docker compose -f docker-compose.dev.yml up -d --wait
+
+name: kittyson-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      - POSTGRES_USER=kittyson
+      - POSTGRES_PASSWORD=kittyson
+      - POSTGRES_DB=kittyson
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "kittyson"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db:

@@ -1,13 +1,17 @@
-import json
 from datetime import date, timedelta
-from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from claude_agent_sdk import ResultMessage
 
 from kittyson import claude
-from kittyson.quote import QUOTES, ClaudeQuoteWriter, DailyQuote, Quote, fallback
-from kittyson.store import DayStore
+from kittyson.config import settings
+from kittyson.credit import Credit
+from kittyson.db import Database
+from kittyson.quotes import (
+    ClaudeQuoteWriter, DailyQuote, Found, FoundQuoteWriter, NoQuote, Quote, QuoteStore, Turns, write,
+)  # fmt: skip
+from kittyson.ratings import Ratings, Taste
 from tests.conftest import FakeWriter
 
 DAY = date(2026, 11, 11)
@@ -15,8 +19,11 @@ WRITTEN = FakeWriter.LINE
 BY = FakeWriter.BY
 
 
-def daily(directory: Path, writer: FakeWriter) -> DailyQuote:
-    return DailyQuote(writer, DayStore(directory, Quote))
+NO_TASTE = Taste[Quote]()
+
+
+def daily(db: Database, writer: FakeWriter) -> DailyQuote:
+    return DailyQuote(writer, QuoteStore(db), Ratings(db, settings.tz))
 
 
 def quote(day: date, line: str, by: str = BY) -> Quote:
@@ -40,82 +47,62 @@ def test_a_name_that_is_not_just_a_short_name_is_refused(bad: str):
         Quote(day=DAY, line=WRITTEN, by=bad)
 
 
-def test_every_quote_of_the_list_is_a_quote_and_none_comes_twice():
-    for line, by in QUOTES:
-        q = Quote(day=DAY, line=line, by=by)
-        assert (q.line, q.by) == (line, by)
-    assert len({line for line, _ in QUOTES}) == len(QUOTES)
+def test_the_prompt_carries_the_day_and_the_recent_quotes():
+    prompt = ClaudeQuoteWriter("haiku").prompt(DAY, [quote(date(2026, 11, 10), "어제 나온 명언", "어제 사람")], NO_TASTE)
+    assert "2026-11-11 수요일" in prompt and "- 어제 나온 명언 (어제 사람)" in prompt
 
 
-def test_the_list_gives_each_day_its_quote_one_after_another():
-    assert fallback(DAY) == fallback(DAY)
-    days = [DAY + timedelta(days=n) for n in range(len(QUOTES))]
-    assert {fallback(day).line for day in days} == {line for line, _ in QUOTES}  # no repeat until the list is through
-
-
-def test_prompt_carries_the_day_and_the_recent_quotes_and_asks_for_a_whole_motivating_quote():
-    writer = ClaudeQuoteWriter("haiku")
-    prompt = writer.prompt(DAY, [quote(date(2026, 11, 10), "어제 나온 명언", "어제 사람")])
-    for part in ("2026-11-11 수요일", "- 어제 나온 명언 (어제 사람)", "실제 인물", "동기부여", "명언 전체"):
-        assert part in prompt
-    assert f"{ClaudeQuoteWriter.ASK_CHARS}자 이내" in prompt
+def test_both_writers_have_the_same_rules_and_their_own():
+    for writer in (ClaudeQuoteWriter, FoundQuoteWriter):
+        assert "실제 인물" in writer.SYSTEM and "동기부여" in writer.SYSTEM
+    assert "명언 전체를 옮긴다" in ClaudeQuoteWriter.SYSTEM and f"{ClaudeQuoteWriter.ASK_CHARS}자 이내" in ClaudeQuoteWriter.SYSTEM
     assert ClaudeQuoteWriter.ASK_CHARS <= Quote.LIMITS["line"]
 
 
-def test_where_claude_looks_follows_from_the_day():
-    writer = ClaudeQuoteWriter("haiku")
-    assert writer.prompt(DAY, []) == writer.prompt(DAY, [])
-    fields = [
-        next(f for f in ClaudeQuoteWriter.FIELDS if f"오늘 찾아볼 곳: {f}\n" in writer.prompt(DAY + timedelta(days=n), []))
-        for n in range(len(ClaudeQuoteWriter.FIELDS))
-    ]
-    assert sorted(fields) == sorted(ClaudeQuoteWriter.FIELDS)  # each in its turn
+async def test_a_quote_comes_back_from_the_database_as_it_was_saved(db: Database):
+    saved = Quote(day=DAY, line=WRITTEN, by=BY, source="wikiquote", credit=CREDIT)
+    await QuoteStore(db).save(saved)
+    assert await QuoteStore(db).get(DAY) == saved
 
 
-async def test_a_day_shows_the_list_quote_until_its_own_is_made(tmp_path: Path):
+async def test_a_day_has_no_quote_until_its_own_is_made(db: Database):
     writer = FakeWriter(WRITTEN)
-    quotes = daily(tmp_path, writer)
-    assert quotes.get(DAY) == fallback(DAY)  # reading makes nothing
+    quotes = daily(db, writer)
+    with pytest.raises(NoQuote, match="no quote for 2026-11-11"):
+        await quotes.get(DAY)  # reading makes nothing
     assert writer.calls == []
 
     await quotes.make(DAY)
     await quotes.make(DAY)
-    assert quotes.get(DAY) == quote(DAY, WRITTEN)
+    assert await quotes.get(DAY) == quote(DAY, WRITTEN)
     assert len(writer.calls) == 1
-    assert json.loads((tmp_path / "2026-11-11.json").read_text(encoding="utf-8"))["by"] == BY
 
     # A restart keeps the day's quote.
-    assert daily(tmp_path, FakeWriter()).get(DAY) == quote(DAY, WRITTEN)
+    assert await daily(db, FakeWriter()).get(DAY) == quote(DAY, WRITTEN)
 
 
-async def test_writer_is_told_the_quotes_of_earlier_days_only_newest_first(tmp_path: Path):
-    store = DayStore(tmp_path, Quote)
+async def test_writer_is_told_the_quotes_of_earlier_days_only_newest_first(db: Database):
+    store = QuoteStore(db)
     for day, line in ((9, "그저께 문장"), (10, "어제 문장"), (12, "내일 문장")):
-        store.save(quote(date(2026, 11, day), line))
+        await store.save(quote(date(2026, 11, day), line))
     writer = FakeWriter("오늘 문장")
 
-    await daily(tmp_path, writer).make(DAY)
-    assert writer.calls == [(DAY, [quote(date(2026, 11, 10), "어제 문장"), quote(date(2026, 11, 9), "그저께 문장")])]
+    await daily(db, writer).make(DAY)
+    assert writer.calls == [(DAY, [quote(date(2026, 11, 10), "어제 문장"), quote(date(2026, 11, 9), "그저께 문장")], NO_TASTE)]
 
 
-async def test_a_quote_that_cannot_be_written_or_does_not_fit_is_not_saved(tmp_path: Path):
+async def test_a_quote_that_cannot_be_written_or_does_not_fit_is_not_saved(db: Database):
     too_long = "가" * (Quote.LIMITS["line"] + 1)
-    quotes = daily(tmp_path, FakeWriter(RuntimeError("no token"), too_long, "세 번째에 온 문장"))
+    quotes = daily(db, FakeWriter(RuntimeError("no token"), too_long, "세 번째에 온 문장"))
 
     with pytest.raises(RuntimeError):
         await quotes.make(DAY)
     with pytest.raises(ValueError):
         await quotes.make(DAY)
-    assert not list(tmp_path.glob("*")) and quotes.get(DAY) == fallback(DAY)
+    assert not await QuoteStore(db).has(DAY)
 
     await quotes.make(DAY)
-    assert quotes.get(DAY).line == "세 번째에 온 문장"
-
-
-def test_quotes_saved_by_the_first_version_are_still_read(tmp_path: Path):
-    old = {"line": "시련은 있어도 실패는 없다", "by": "정주영", "source": "claude"}
-    (tmp_path / "2026-11-11.json").write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
-    assert daily(tmp_path, FakeWriter()).get(DAY) == quote(DAY, "시련은 있어도 실패는 없다", "정주영")
+    assert (await quotes.get(DAY)).line == "세 번째에 온 문장"
 
 
 def result(**over) -> ResultMessage:
@@ -134,7 +121,7 @@ async def test_claude_quote_writer_reads_the_structured_answer(monkeypatch: pyte
         yield result()
 
     monkeypatch.setattr(claude, "query", fake_query)
-    assert await ClaudeQuoteWriter("haiku").write(DAY, []) == (WRITTEN, BY)
+    assert await ClaudeQuoteWriter("haiku").write(DAY, [], NO_TASTE) == quote(DAY, WRITTEN)
     assert "2026-11-11 수요일" in seen["prompt"]
     assert seen["options"].system_prompt == ClaudeQuoteWriter.SYSTEM
     assert seen["options"].tools == [] and seen["options"].model == "haiku"
@@ -146,4 +133,116 @@ async def test_claude_quote_writer_raises_when_there_is_no_answer(monkeypatch: p
 
     monkeypatch.setattr(claude, "query", fake_query)
     with pytest.raises(RuntimeError, match="Invalid API key"):
-        await ClaudeQuoteWriter("haiku").write(DAY, [])
+        await ClaudeQuoteWriter("haiku").write(DAY, [], NO_TASTE)
+
+
+async def test_the_writer_is_told_what_was_liked_and_the_prompt_says_so(db: Database):
+    store = QuoteStore(db)
+    for day, line, vote in ((8, "좋은 문장", "up"), (9, "나쁜 문장", "down"), (10, "그냥 문장", None)):
+        await store.save(quote(date(2026, 11, day), line))
+        await Ratings(db, settings.tz).vote(date(2026, 11, day), "quote", uuid4(), vote)
+    writer = FakeWriter()
+    await daily(db, writer).make(DAY)
+    taste = writer.calls[0][2]
+    assert ([q.line for q in taste.liked], [q.line for q in taste.disliked]) == (["좋은 문장"], ["나쁜 문장"])
+
+    prompt = ClaudeQuoteWriter("haiku").prompt(DAY, [], taste)
+    assert f"사람들이 좋아한 명언\n- 좋은 문장 ({BY})\n" in prompt
+    assert f"사람들이 별로라고 한 명언\n- 나쁜 문장 ({BY})\n" in prompt
+
+
+def test_of_many_rated_quotes_some_are_told_others_each_time():
+    liked = [quote(DAY - timedelta(days=n), f"{n}번째 문장") for n in range(100)]
+    prompts = [ClaudeQuoteWriter("haiku").prompt(DAY, [], Taste(liked=liked)) for _ in range(5)]
+    assert all(prompt.count("번째 문장") == write.RATED for prompt in prompts)
+    assert len(set(prompts)) > 1
+
+
+CREDIT = Credit(name="위키인용집 ‘용기’", url="https://example.com")
+
+
+def found(line: str, note: str = "니체") -> Found:
+    return Found("wikiquote", line, "용기", note, CREDIT)
+
+
+class FakeFinder:
+    key = "fake"
+
+    def __init__(self, *answer: Found, error: Exception | None = None):
+        self.answer, self.error = list(answer), error
+
+    async def find(self, longest: int) -> list[Found]:
+        if self.error:
+            raise self.error
+        return self.answer
+
+
+def answering(monkeypatch: pytest.MonkeyPatch, **answer) -> list[str]:
+    prompts = []
+
+    async def fake_ask(prompt, **kwargs):
+        prompts.append(prompt)
+        return answer
+
+    monkeypatch.setattr(write, "ask", fake_ask)
+    return prompts
+
+
+async def test_a_found_quote_is_picked_by_number_and_kept_as_it_was_found(monkeypatch: pytest.MonkeyPatch):
+    prompts = answering(monkeypatch, number=2, author="니체")
+    finders = [
+        FakeFinder(error=RuntimeError("down")),
+        FakeFinder(found("이미 나온 말"), found("별로였던 말"), found("가" * 37), found("짝 없는 '따옴표'"), found("첫째"), found("둘째")),
+    ]
+    past = [quote(DAY - timedelta(days=n), f"{n}일 전 문장") for n in range(1, 200)]
+    past += [quote(date(2026, 1, 2), "이미, 나온 말!"), quote(date(2026, 1, 1), "별로였던 말")]  # long ago, a comma apart
+    got = await FoundQuoteWriter(finders, "haiku").write(DAY, past, NO_TASTE)
+    assert got == Quote(day=DAY, line="둘째", by="니체", source="wikiquote", credit=CREDIT)
+    assert prompts[0].endswith("목록\n1. 첫째 | 실린 곳: 용기 | 설명: 니체\n2. 둘째 | 실린 곳: 용기 | 설명: 니체\n")
+
+
+@pytest.mark.parametrize(
+    ("line", "new"),
+    [
+        ("시작이 반이다", False), ("시작이, 반이다!", False), ("시작이 반", False),
+        ("시작이 반이다. 그러니 시작하라", False), ("시작은 반이다", True),
+    ],
+)  # fmt: skip
+def test_a_quote_is_new_unless_one_holds_the_other(line: str, new: bool):
+    assert write._is_new(line, [quote(DAY, "다른 말"), quote(DAY, "시작이 반이다")]) is new
+    assert write._is_new(line, [])
+
+
+async def test_claude_is_told_the_recent_quotes_and_its_answer_is_compared_with_all(monkeypatch: pytest.MonkeyPatch):
+    past = [quote(DAY - timedelta(days=n), f"{n}일 전 문장") for n in range(1, 200)]
+    writer = ClaudeQuoteWriter("haiku")
+    prompts = answering(monkeypatch, quote="199일 전, 문장", author=BY)
+    with pytest.raises(LookupError, match="there before"):
+        await writer.write(DAY, past, NO_TASTE)
+    assert prompts[0].count("일 전 문장") == write.RECENT and "- 1일 전 문장" in prompts[0]
+
+    answering(monkeypatch, quote="새 문장", author=BY)
+    assert await writer.write(DAY, past, NO_TASTE) == quote(DAY, "새 문장")
+
+
+@pytest.mark.parametrize("number", [0, 2, -1])
+async def test_when_no_found_quote_will_do_there_is_none(monkeypatch: pytest.MonkeyPatch, number: int):
+    answering(monkeypatch, number=number, author="")
+    with pytest.raises(LookupError):
+        await FoundQuoteWriter([FakeFinder(found("첫째"))], "haiku").write(DAY, [], NO_TASTE)
+
+
+async def test_when_nothing_is_found_claude_is_not_asked():
+    with pytest.raises(RuntimeError, match="down"):
+        await FoundQuoteWriter([FakeFinder(error=RuntimeError("down"))], "haiku").write(DAY, [], NO_TASTE)
+
+
+async def test_the_writers_take_turns_and_stand_in_for_each_other():
+    first, second = FakeWriter("하나", "하나"), FakeWriter("둘", RuntimeError("down"))
+    turns = Turns([first, second])
+    even = DAY if DAY.toordinal() % 2 == 0 else DAY + timedelta(days=1)
+    assert (await turns.write(even, [], NO_TASTE)).line == "하나"
+    assert (await turns.write(even + timedelta(days=1), [], NO_TASTE)).line == "둘"
+    assert (await turns.write(even + timedelta(days=3), [], NO_TASTE)).line == "하나"
+    with pytest.raises(RuntimeError, match="a; .*b"):
+        await Turns([FakeWriter(RuntimeError("a")), FakeWriter(RuntimeError("b"))]).write(even, [], NO_TASTE)

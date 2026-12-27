@@ -133,3 +133,25 @@ async def test_started_it_makes_today_right_away_and_stops_when_told():
     await asyncio.sleep(0.01)
     await scheduler.stop()
     assert cat.made[0] == datetime.now(ZoneInfo(TZ)).date()
+
+
+async def test_by_hand_each_job_is_tried_once_and_what_failed_is_said():
+    cat, quote = FakeJob("고양이", failures=1), FakeJob("명언")
+    scheduler = Clocked([cat, quote], None, start=at(9))
+    assert await scheduler.make_once(TODAY) == {"고양이": "RuntimeError: pixabay search answered 500"}
+    assert await scheduler.make_once(TODAY) == {}
+    assert cat.made == quote.made == quote.tries == [TODAY] and scheduler.slept == []
+
+
+async def test_a_making_by_hand_waits_for_the_one_that_is_running():
+    class Slow(FakeJob):
+        async def make(self, day: date) -> None:
+            if day not in self.made:
+                self.tries.append(day)
+                await asyncio.sleep(0.01)
+                self.made.append(day)
+
+    cat = Slow()
+    scheduler = Clocked([cat], None, start=at(23))
+    await asyncio.gather(scheduler.make(TOMORROW), scheduler.make_once(TOMORROW))
+    assert cat.tries == [TOMORROW]

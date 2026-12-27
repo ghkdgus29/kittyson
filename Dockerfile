@@ -18,6 +18,6 @@ COPY README.md ./
 COPY src ./src
 RUN uv sync --frozen --no-dev
 
-# 오늘의 고양이 캐시와 직접 넣은 사진: /code/data (볼륨)
+# 고양이 사진과 로그: /code/data (볼륨). 나머지는 PostgreSQL에 있다
 EXPOSE 8000
 CMD ["uvicorn", "kittyson.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

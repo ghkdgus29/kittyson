@@ -135,3 +135,34 @@ body {
   background: var(--punct);
   box-shadow: 0 0 1em rgb(var(--halo) / 0.8);
 }
+
+/* Credits (app.js): a button left of the slider, and the sheet it opens. */
+.credits {
+  position: absolute;
+  right: 30cqw;
+  bottom: 2cqw;
+  width: 9cqw;
+  height: 9cqw;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--punct);
+  text-shadow: 0 0 0.3em rgb(var(--halo) / 0.8);
+  font-size: 5cqw;
+  line-height: 1;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.sheet {
+  position: absolute;
+  inset: 3.5cqw 3.5cqw auto; /* at the top: the quote below stays in sight */
+  padding: 3cqw 4cqw;
+  border-radius: 4cqw;
+  background: rgb(20 20 24 / 0.88);
+  color: #fff;
+  font: max(3cqw, 11px)/1.4 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  cursor: default;
+}
+.credit { margin: 0 0 1.5cqw; overflow-wrap: anywhere; }
+.credit:last-child { margin-bottom: 0; }
+.credit a { color: inherit; }
