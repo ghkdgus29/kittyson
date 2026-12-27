@@ -23,10 +23,10 @@ class Settings(BaseSettings):
     # A pixabay.com API key (free, pixabay.com/api/docs). Without it the cats come from Wikimedia Commons alone.
     pixabay_key: str = ""
     # The model that looks at a photo to see whether it is a cat people would like. A full model id or a claude CLI alias.
-    cat_model: str = "claude-opus-5-5"
+    cat_model: str = "claude-opus-5-6"
 
     # The model that picks the day's quote.
-    quote_model: str = "claude-opus-5-5"
+    quote_model: str = "claude-opus-5-6"
 
     # Where to say that a day's cat or quote could not be made: a Telegram bot's token and the chat it writes to.
     # Without them a failure is only logged.

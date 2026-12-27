@@ -59,7 +59,7 @@ curl -X POST https://kit-son.site/api/make -H "Authorization: Bearer $KITTYSON_A
   - [Wikimedia Commons](https://commons.wikimedia.org)([wikimedia.py](src/kittyson/cats/wikimedia.py)): 심사를 거친 "고양이 우수 사진" 300장쯤을 최신순으로. 키가 필요 없다. 작가와 라이선스를 밝혀야 하는 사진이라 웹은 슬라이더 옆의 ⓘ 버튼, 앱은 평가 화면에서 보여 준다(`credit`).
 - 아직 쓰지 않은 다음 사진 다섯 장을 내려받고, 그중 하나를 Claude가 고른다. 평가가 없으면 그중 첫 고양이 사진이고, 평가가 쌓이면 취향에 가장 맞는 사진이다(아래 "평가"). 고르지 않은 사진은 다음 날 다시 후보가 된다.
 - 같은 사진은 두 번 나오지 않는다. 쓴 사진의 id는 `cats` 표에(`photo_id`), 고르는 길에 고양이가 아니거나 취향에 맞지 않아서 넘긴 사진의 id는 `skipped_photos` 표에 적어 두고, 새로 고를 때 이 id들을 건너뛴다([daily.py](src/kittyson/cats/daily.py)).
-- 검색 결과에는 고양이가 아닌 사진도 섞여 있고, 정사각형이 아닌 사진은 양옆이 잘린다. 그래서 두 번 확인한다([words.py](src/kittyson/cats/words.py), [check.py](src/kittyson/cats/check.py)). 사진 설명에 lion, tiger 같은 단어가 없어야 하고(Pixabay는 태그에 cat, kitten 같은 단어도 있어야 한다), 그다음 Claude가 화면에 나갈 정사각형을 보고 고를 때 고양이가 아닌 것을 가려낸다(기본 `claude-opus-5-5`, `KITTYSON_CAT_MODEL`). 다섯 장에 고양이가 하나도 없으면 실패로 치고, 다시 할 때 다음 다섯 장을 본다.
+- 검색 결과에는 고양이가 아닌 사진도 섞여 있고, 정사각형이 아닌 사진은 양옆이 잘린다. 그래서 두 번 확인한다([words.py](src/kittyson/cats/words.py), [check.py](src/kittyson/cats/check.py)). 사진 설명에 lion, tiger 같은 단어가 없어야 하고(Pixabay는 태그에 cat, kitten 같은 단어도 있어야 한다), 그다음 Claude가 화면에 나갈 정사각형을 보고 고를 때 고양이가 아닌 것을 가려낸다(기본 `claude-opus-5-6`, `KITTYSON_CAT_MODEL`). 다섯 장에 고양이가 하나도 없으면 실패로 치고, 다시 할 때 다음 다섯 장을 본다.
 - Claude를 못 부르면(토큰 없음 등) 고양이를 만들지 못한 것으로 친다. 다시 할 때는 같은 다섯 장을 본다. 인증은 아래 명언과 같다.
 - 한 번 만든 날의 고양이는 바뀌지 않는다. 사진은 `data/cats/daily/YYYY-MM-DD.jpg` 에, 출처와 id, 글자색은 `cats` 표에 있다.
 - 그날 고양이를 바꾸고 싶으면 그 사진의 id를 `skipped_photos` 에 적고, 그날의 행과 투표를 지운 뒤 서버를 다시 시작한다. id를 적지 않으면 같은 사진이 다시 뽑힌다.
@@ -82,7 +82,7 @@ curl -X POST https://kit-son.site/api/make -H "Authorization: Bearer $KITTYSON_A
 - Claude가 떠올린 명언은 따로 검증하지 않는다. 출처가 분명한 말만 고르라고 시키지만, 틀릴 수 있다. 의심스러우면 `by` 를 보고 확인한다.
 - 전날 23:00에 골라 `quotes` 표에 확정한다(위의 "하루치 미리 만들기"). 끝내 못 고른 날에는 고양이처럼 오류(`NoQuote`)를 낸다.
 - 인증은 `claude` CLI와 같다. 서버는 `.env` 의 `CLAUDE_CODE_OAUTH_TOKEN`(`claude setup-token` 으로 발급) 또는 `ANTHROPIC_API_KEY`, 로컬은 `claude` 로그인 상태면 된다. 없으면 명언을 만들지 못한다.
-- 그날 명언을 바꾸고 싶으면 `quotes` 와 `votes`(`kind = 'quote'`)에서 그날의 행을 지우고 서버를 다시 시작한다. 모델은 `KITTYSON_QUOTE_MODEL`(기본 `claude-opus-5-5`. 실제로 한 말인지 가려내는 일이라 작은 모델보다 낫다).
+- 그날 명언을 바꾸고 싶으면 `quotes` 와 `votes`(`kind = 'quote'`)에서 그날의 행을 지우고 서버를 다시 시작한다. 모델은 `KITTYSON_QUOTE_MODEL`(기본 `claude-opus-5-6`. 실제로 한 말인지 가려내는 일이라 작은 모델보다 낫다).
 
 ## 평가
 
